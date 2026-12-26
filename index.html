@@ -47,6 +47,8 @@ body.home main>:not(#home),body:not(.home) #home{display:none}
 #home p{color:#fff;margin:0}
 #enter{background:var(--lit);color:#2b2100;border:0;font-weight:800;padding:12px 40px}
 body:not(.owner) #adm{display:none}
+body:not(.admin) :is(#news,#nsave,#fadd,#flist button){display:none}
+#hnews,#anews{white-space:pre-wrap}
 </style>
 </head>
 <body class="home">
@@ -55,6 +57,7 @@ body:not(.owner) #adm{display:none}
 <h2 dir="ltr">Jakaranda<br>Bâtiment 9</h2>
 <p>اشتراك شبكة العمارة</p>
 <p id="hnext"></p>
+<p id="hnews"></p>
 <button id="enter">دخول</button>
 </section>
 <div class="row"><button id="back">الرئيسية</button></div>
@@ -62,6 +65,13 @@ body:not(.owner) #adm{display:none}
 <div id="app">
 <p>كل شهر يدفع ساكن واحد اشتراك الشبكة، يوم 20.</p>
 <div id="turn"></div>
+<p id="anews"></p>
+<div class="row"><input id="news" placeholder="اكتب إعلانًا، أو اتركه فارغًا لحذفه"><button id="nsave">نشر</button></div>
+<details><summary>صندوق العمارة</summary>
+<p id="bal"></p>
+<div id="fadd"><div class="row"><input id="ftext" placeholder="البيان"><input id="famount" type="number" min="0" placeholder="المبلغ"></div>
+<div class="row"><button id="fin">مدخول +</button><button id="fout">مصروف −</button></div></div>
+<ul id="flist"></ul></details>
 <p id="late"></p><p id="money"></p>
 <div class="row"><a id="wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><button id="skip">تأجيل الدور القادم</button></div>
 <div class="row"><button id="copy">نسخ رسالة التذكير</button></div>
@@ -89,6 +99,7 @@ body:not(.owner) #adm{display:none}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+let news="",fund=[];
 try{localStorage.removeItem("pin")}catch{}
 const $=i=>document.getElementById(i);
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
@@ -105,6 +116,12 @@ function render(){
   if(year===null)year=+x.id.slice(0,4);
   $("turn").replaceChildren(el("span","الدور القادم"),el("strong",x.name),el("div","يوم "+x.date));
   $("hnext").textContent=ready?"الدور القادم: "+x.name+"، يوم "+x.date:"";
+  $("hnews").textContent=$("anews").textContent=news?"إعلان: "+news:"";
+  $("bal").textContent="الرصيد: "+fund.reduce((t,x)=>t+x.a,0)+" درهم";
+  $("flist").replaceChildren(...fund.map((x,i)=>{
+    const li=el("li",""),b=el("button","حذف");
+    b.onclick=()=>{if(b.dataset.sure)put("fund",{items:fund.filter((_,j)=>j!==i)});else{b.dataset.sure=1;b.textContent="تأكيد الحذف"}};
+    li.append(el("span",x.d+"، "+x.t+": "+(x.a>0?"+":"−")+Math.abs(x.a)),b);return li}).reverse());
   $("cyc").textContent="سنة "+year;
   $("prev").disabled=year===2026;
   $("add").disabled=$("skip").disabled=$("saveFee").disabled=$("restore").disabled=!ready;
@@ -192,6 +209,17 @@ $("saveFee").onclick=async()=>{
   render();
 };
 $("add").onclick=add;
+async function put(id,v){
+  try{await db.doc("cfg/"+id).set(v);say(true);return true}catch{say(false);return false}
+}
+$("nsave").onclick=async()=>{if(await put("news",{v:$("news").value.trim()}))$("news").value=""};
+async function money(sign){
+  const t=$("ftext").value.trim(),a=+$("famount").value;
+  if(!ready||!t||!(a>0)){$("msg").textContent="اكتب البيان والمبلغ.";return}
+  if(await put("fund",{items:[...fund,{t,a:sign*a,d:new Date().toLocaleDateString("fr-FR")}]}))$("ftext").value=$("famount").value="";
+}
+$("fin").onclick=()=>money(1);
+$("fout").onclick=()=>money(-1);
 $("enter").onclick=()=>document.body.classList.remove("home");
 $("back").onclick=()=>document.body.classList.add("home");
 $("prev").onclick=()=>{year--;render()};
@@ -240,7 +268,7 @@ render();
   const got=new Set(),done=k=>{got.add(k);if(got.size===2){ready=true;$("msg").textContent=""}render()};
   const fail=()=>$("msg").textContent="تعذّر تحميل البيانات.";
   db.collection("paid").onSnapshot(s=>{paid={};s.docs.forEach(d=>paid[d.id]=d.data().v);done("paid")},fail);
-  db.collection("cfg").onSnapshot(s=>{const d=s.docs.find(d=>d.id==="plan");segs=d?d.data().segs:first;const f=s.docs.find(d=>d.id==="fee");fee=f?f.data().v:0;$("fee").value=fee||"";done("cfg")},fail);
+  db.collection("cfg").onSnapshot(s=>{const d=s.docs.find(d=>d.id==="plan");segs=d?d.data().segs:first;const get=id=>s.docs.find(x=>x.id===id)?.data();news=get("news")?.v||"";fund=get("fund")?.items||[];const f=s.docs.find(d=>d.id==="fee");fee=f?f.data().v:0;$("fee").value=fee||"";done("cfg")},fail);
 })();
 </script>
 </body>
