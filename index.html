@@ -46,6 +46,7 @@ body.home main>:not(#home),body:not(.home) #home{display:none}
 #home h2{font-size:2.3rem;margin:0;line-height:1.3;color:var(--lit)}
 #home p{color:#fff;margin:0}
 #enter{background:var(--lit);color:#2b2100;border:0;font-weight:800;padding:12px 40px}
+body:not(.owner) #adm{display:none}
 </style>
 </head>
 <body class="home">
@@ -79,7 +80,10 @@ body.home main>:not(#home),body:not(.home) #home{display:none}
 </div>
 <details><summary>دخول المسؤول</summary>
 <div class="row"><input id="email" type="email" placeholder="البريد"><input id="pass" type="password" placeholder="كلمة المرور"></div>
-<div class="row"><button id="login">دخول</button><button id="logout">خروج</button></div></details>
+<div class="row"><button id="login">دخول</button><button id="logout">خروج</button></div>
+<div id="adm"><p>إضافة مسؤول مساعد</p>
+<div class="row"><input id="aemail" type="email" placeholder="بريده"><input id="apass" type="password" placeholder="كلمة مرور (6 على الأقل)"></div>
+<div class="row"><button id="aadd">إضافة مسؤول</button></div><ul id="alist"></ul></div></details>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -199,12 +203,37 @@ $("copy").onclick=async()=>{
 };
 render();
 (()=>{
+  let conf;
   try{
-    firebase.initializeApp({apiKey:"AIzaSyB8UFBrjBYx7seMnO6kKRvLF4Xa4mQevU0",authDomain:"speedseed.firebaseapp.com",projectId:"speedseed",appId:"1:691023138717:web:4e0b11dbb2ddf709172974"});
+    conf={apiKey:"AIzaSyB8UFBrjBYx7seMnO6kKRvLF4Xa4mQevU0",authDomain:"speedseed.firebaseapp.com",projectId:"speedseed",appId:"1:691023138717:web:4e0b11dbb2ddf709172974"};
+    firebase.initializeApp(conf);
     db=firebase.firestore();
   }catch{$("msg").textContent="تعذّر الاتصال. تحقق من الإنترنت ثم أعد فتح التطبيق.";return}
   const auth=firebase.auth();
-  auth.onAuthStateChanged(u=>{admin=!!u&&u.uid==="9TpsNna6enOVqH3fcd4xXe9rB1L2";document.body.classList.toggle("admin",admin);render()});
+  const OWNER="9TpsNna6enOVqH3fcd4xXe9rB1L2";
+  let stop=()=>{};
+  const role=(a,o)=>{admin=a;document.body.classList.toggle("admin",a);document.body.classList.toggle("owner",o);render()};
+  auth.onAuthStateChanged(u=>{
+    stop();stop=()=>{};$("alist").replaceChildren();role(false,false);
+    if(!u)return;
+    if(u.uid!==OWNER){stop=db.doc("admins/"+u.uid).onSnapshot(d=>role(d.exists,false),()=>role(false,false));return}
+    role(true,true);
+    stop=db.collection("admins").onSnapshot(q=>$("alist").replaceChildren(...q.docs.map(d=>{
+      const li=el("li",""),x=el("button","حذف");
+      x.onclick=()=>{if(x.dataset.sure)d.ref.delete().catch(()=>say(false));else{x.dataset.sure=1;x.textContent="تأكيد الحذف"}};
+      li.append(el("span",d.data().email),x);return li})),()=>$("msg").textContent="تعذّر عرض المسؤولين. انشر القواعد الجديدة.");
+  });
+  $("aadd").onclick=async()=>{
+    const email=$("aemail").value.trim(),pw=$("apass").value;
+    const other=(firebase.apps.find(x=>x.name==="second")||firebase.initializeApp(conf,"second")).auth();
+    try{
+      const r=await other.createUserWithEmailAndPassword(email,pw).catch(e=>{
+        if(e.code==="auth/email-already-in-use")return other.signInWithEmailAndPassword(email,pw);throw e});
+      await db.doc("admins/"+r.user.uid).set({email});
+      $("aemail").value=$("apass").value="";$("msg").textContent="أُضيف المسؤول.";
+    }catch{$("msg").textContent="تعذّرت الإضافة. تحقق من البريد وكلمة المرور والقواعد."}
+    other.signOut();
+  };
   $("login").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value)
     .then(()=>{$("pass").value="";$("msg").textContent="تم الدخول."}).catch(()=>$("msg").textContent="البريد أو كلمة المرور غير صحيحة.");
   $("logout").onclick=()=>auth.signOut();
