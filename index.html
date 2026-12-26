@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شبكة العمارة</title>
+<meta name="claude:search" content="جدول التناوب على دفع اشتراك الإنترنت لسكان عمارة: ساكن واحد كل شهر، مع الدور القادم وتسجيل الدفع ونسخ التذكير. Rotating building internet bill schedule in Arabic.">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f8;--card:#fff;--ink:#17203a;--mute:#5d6783;--wall:#26335c;--dark:#46547f;--lit:#ffd45c;--line:#d5dbea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1424;--card:#1a2139;--ink:#eef1fb;--mute:#a3acc9;--wall:#232d50;--dark:#3a466e;--line:#303a5c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1424;--card:#1a2139;--ink:#eef1fb;--mute:#a3acc9;--wall:#232d50;--dark:#3a466e;--line:#303a5c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Alexandria,Tahoma,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.7rem;margin:0}
+p{margin:4px 0;color:var(--mute)}
+button,input{font:inherit;border-radius:10px;border:1px solid var(--line);padding:8px 12px;background:var(--card);color:var(--ink);min-width:0}
+button{cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;margin:10px 0}
+.row input{flex:1}
+.row b{flex:1;text-align:center}
+#house{background:var(--wall);border-radius:80px 80px 6px 6px;padding:28px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.win{background:var(--dark);color:#fff;border:0;border-radius:30px 30px 4px 4px;min-height:96px;padding:14px 6px 8px;overflow-wrap:anywhere;transition:background .3s}
+.win.on{background:var(--lit);color:#2b2100;box-shadow:0 0 18px #ffd45c66}
+.win strong{display:block;font-size:1.3rem}
+.win small{display:block;line-height:1.4}
+#empty{color:#fff;grid-column:1/-1;text-align:center}
+#sum{font-weight:600;color:var(--ink)}
+progress{width:100%;accent-color:#e5a800}
+details{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+li{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+ul{list-style:none;padding:0}
+#msg{min-height:1.5em}
+#turn{background:var(--wall);color:#fff;border-radius:80px 80px 6px 6px;padding:30px 16px 20px;text-align:center;margin-top:12px}
+#turn strong{display:block;font-size:2rem;color:var(--lit)}
+#rows li{background:var(--card);border-radius:12px;padding:10px 14px;margin:8px 0;gap:8px}
+#rows li.on{background:var(--lit);color:#2b2100}
+#rows small{display:block}
+[hidden]{display:none!important}
+body:not(.admin) :is(#skip,#people button,#name,#add,#fee,#saveFee,#restore,#data){display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>شبكة العمارة</h1>
+<div id="app">
+<p>كل شهر يدفع ساكن واحد اشتراك الشبكة، يوم 20.</p>
+<div id="turn"></div>
+<p id="late"></p><p id="money"></p>
+<div class="row"><a id="wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><button id="skip">تأجيل الدور القادم</button></div>
+<div class="row"><button id="copy">نسخ رسالة التذكير</button></div>
+<textarea id="out" hidden rows="3" style="width:100%"></textarea>
+<p id="msg" role="status">جارٍ التحميل…</p>
+<div class="row"><button id="prev">السنة السابقة</button><b id="cyc"></b><button id="next">السنة التالية</button></div>
+<ul id="rows"></ul>
+<details><summary>السكان</summary>
+<div class="row"><input id="name" placeholder="اسم الساكن الجديد"><button id="add">إضافة</button></div>
+<ul id="people"></ul></details>
+<details><summary>الإعدادات والنسخ الاحتياطي</summary>
+<div class="row"><input id="fee" type="number" min="0" placeholder="مبلغ الاشتراك بالدرهم"><button id="saveFee">حفظ</button></div>
+<div class="row"><button id="backup">نسخة احتياطية</button><button id="restore">استرجاع</button></div>
+<textarea id="data" rows="3" style="width:100%" placeholder="للاسترجاع: الصق النسخة هنا ثم اضغط استرجاع"></textarea>
+</details>
+</div>
+<details><summary>دخول المسؤول</summary>
+<div class="row"><input id="email" type="email" placeholder="البريد"><input id="pass" type="password" placeholder="كلمة المرور"></div>
+<div class="row"><button id="login">دخول</button><button id="logout">خروج</button></div></details>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+try{localStorage.removeItem("pin")}catch{}
+const $=i=>document.getElementById(i);
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const first=[{from:0,names:["Farhi","Rami","Hsissou","ELMOUGHIR","Dahmane","Zahraoui","Harbal"]}];
+let db=null,paid={},segs=first,ready=false,year=null,admin=false,fee=0;
+const seg=i=>[...segs].reverse().find(g=>g.from<=i);
+const turn=i=>{const d=new Date(2026,11+i,20),g=seg(i),m=String(d.getMonth()+1).padStart(2,"0");
+return{name:g.names[(i-g.from)%g.names.length],id:d.getFullYear()+"-"+m,date:"20/"+m+"/"+d.getFullYear()}};
+function nextIndex(){const t=new Date();t.setHours(0,0,0,0);let i=0;while(new Date(2026,11+i,20)<t)i++;return i}
+function render(){
+  const n=nextIndex(),x=turn(n),g=seg(n);
+  if(year===null)year=+x.id.slice(0,4);
+  $("turn").replaceChildren(el("span","الدور القادم"),el("strong",x.name),el("div","يوم "+x.date));
+  $("cyc").textContent="سنة "+year;
+  $("prev").disabled=year===2026;
+  $("add").disabled=$("skip").disabled=$("saveFee").disabled=$("restore").disabled=!ready;
+  const late=[...Array(n).keys()].map(turn).filter(t=>!paid[t.id]);
+  $("late").textContent=!ready?"":late.length?"المتأخرون: "+late.map(t=>t.name+" ("+t.date+")").join("، "):"لا يوجد متأخرون.";
+  const done=Object.keys(paid).filter(k=>paid[k]&&k.startsWith(year+"-")).length;
+  $("money").textContent="دفعات سنة "+year+": "+done+(fee?"، المجموع "+done*fee+" درهم":"");
+  $("wa").href="https://wa.me/?text="+encodeURIComponent(reminder());
+  $("rows").replaceChildren(...[...Array(12).keys()].map(m=>(year-2026)*12+m-11).filter(i=>i>=0).map(i=>{
+    const t=turn(i),li=el("li",""),info=el("div",""),b=el("button",paid[t.id]?"دفع ✓":admin?"تسجيل الدفع":"لم يدفع");
+    if(paid[t.id])li.className="on";
+    info.append(el("b",t.name),el("small",t.date));
+    b.setAttribute("aria-pressed",!!paid[t.id]);b.disabled=!ready||!admin;
+    b.onclick=()=>toggle(t.id,b);
+    li.append(info,b);return li}));
+  $("people").replaceChildren(...g.names.map(name=>{
+    const li=el("li",""),b=el("button","حذف"),r=el("button","تعديل"),box=el("span","");
+    r.disabled=!ready;r.onclick=()=>rename(name);box.append(r," ",b);
+    b.disabled=!ready||g.names.length<2;
+    b.onclick=()=>{if(b.dataset.sure)remove(name);else{b.dataset.sure=1;b.textContent="تأكيد الحذف"}};
+    li.append(el("span",name),box);return li}));
+}
+const say=ok=>$("msg").textContent=ok?"تم الحفظ":"لم يُحفظ. التعديل لمسؤول الاشتراك، أو تحقق من الاتصال والتخزين.";
+async function toggle(id,b){
+  b.disabled=true;const v=!paid[id];
+  try{
+    if(db)await db.doc("paid/"+id).set({v});
+    else if(!keep("turns",{...paid,[id]:v}))throw 0;
+    paid[id]=v;say(true);
+  }catch{say(false)}
+  render();
+}
+async function savePlan(next){
+  ready=false;render();
+  try{
+    if(db)await db.doc("cfg/plan").set({segs:next});
+    else if(!keep("plan",next))throw 0;
+    segs=next;say(true);
+  }catch{say(false)}
+  ready=true;render();
+}
+function add(){
+  const name=$("name").value.trim(),n=nextIndex(),g=seg(n),len=g.names.length;
+  if(!ready||!name)return;
+  if(g.names.includes(name)){$("msg").textContent="هذا الاسم موجود.";return}
+  const from=g.from+Math.floor((n-g.from)/len)*len;
+  $("name").value="";
+  savePlan([...segs.filter(s=>s.from<from),{from,names:[...g.names,name]}]);
+}
+function remove(name){
+  const n=nextIndex(),g=seg(n),k=(n-g.from)%g.names.length;
+  const names=[...g.names.slice(k),...g.names.slice(0,k)].filter(x=>x!==name);
+  savePlan([...segs.filter(s=>s.from<n),{from:n,names}]);
+}
+const reminder=()=>{const x=turn(nextIndex());return"تذكير: دور "+x.name+" لأداء اشتراك الشبكة يوم "+x.date+(fee?" ("+fee+" درهم)":"")+". شكرًا."};
+function order(){const n=nextIndex(),g=seg(n),k=(n-g.from)%g.names.length;return{n,names:[...g.names.slice(k),...g.names.slice(0,k)]}}
+const replan=(n,names)=>savePlan([...segs.filter(s=>s.from<n),{from:n,names}]);
+function rename(old){
+  const v=$("name").value.trim(),{n,names}=order();
+  if(!v||names.includes(v)){$("msg").textContent="اكتب الاسم الجديد في خانة الاسم ثم اضغط تعديل.";$("name").focus();return}
+  $("name").value="";replan(n,names.map(x=>x===old?v:x));
+}
+function skip(){const{n,names}=order();if(names.length>1){[names[0],names[1]]=[names[1],names[0]];replan(n,names)}}
+async function restore(){
+  try{
+    const d=JSON.parse($("data").value);
+    if(!d.segs.length||d.segs[0].from!==0||!d.segs.every(g=>Number.isInteger(g.from)&&g.names.length&&g.names.every(x=>typeof x==="string")))throw 0;
+    if(db){
+      await db.doc("cfg/plan").set({segs:d.segs});await db.doc("cfg/fee").set({v:+d.fee||0});
+      for(const id of new Set([...Object.keys(paid),...Object.keys(d.paid)]))await db.doc("paid/"+id).set({v:!!d.paid[id]});
+    }else if(!(keep("plan",d.segs)&&keep("fee",+d.fee||0)&&keep("turns",d.paid)))throw 0;
+    segs=d.segs;fee=+d.fee||0;paid=d.paid;$("fee").value=fee||"";$("msg").textContent="تم الاسترجاع";
+  }catch{$("msg").textContent="تعذّر الاسترجاع. تأكد من لصق النسخة كاملة."}
+  render();
+}
+$("skip").onclick=skip;
+$("restore").onclick=restore;
+$("backup").onclick=async()=>{
+  const t=JSON.stringify({segs,fee,paid});$("data").value=t;$("data").select();
+  try{await navigator.clipboard.writeText(t);$("msg").textContent="نُسخت النسخة، احفظها في مكان آمن."}catch{$("msg").textContent="انسخ النص المحدد واحفظه."}
+};
+$("saveFee").onclick=async()=>{
+  const v=Math.max(0,+$("fee").value||0);
+  try{if(db)await db.doc("cfg/fee").set({v});else if(!keep("fee",v))throw 0;fee=v;say(true)}catch{say(false)}
+  render();
+};
+$("add").onclick=add;
+$("prev").onclick=()=>{year--;render()};
+$("next").onclick=()=>{year++;render()};
+$("copy").onclick=async()=>{
+  const t=reminder();
+  try{await navigator.clipboard.writeText(t);$("msg").textContent="نُسخت الرسالة."}
+  catch{$("out").hidden=false;$("out").value=t;$("out").select()}
+};
+render();
+(()=>{
+  try{
+    firebase.initializeApp({apiKey:"AIzaSyB8UFBrjBYx7seMnO6kKRvLF4Xa4mQevU0",authDomain:"speedseed.firebaseapp.com",projectId:"speedseed",appId:"1:691023138717:web:4e0b11dbb2ddf709172974"});
+    db=firebase.firestore();
+  }catch{$("msg").textContent="تعذّر الاتصال. تحقق من الإنترنت ثم أعد فتح التطبيق.";return}
+  const auth=firebase.auth();
+  auth.onAuthStateChanged(u=>{admin=!!u&&u.uid==="9TpsNna6enOVqH3fcd4xXe9rB1L2";document.body.classList.toggle("admin",admin);render()});
+  $("login").onclick=()=>auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value)
+    .then(()=>{$("pass").value="";$("msg").textContent="تم الدخول."}).catch(()=>$("msg").textContent="البريد أو كلمة المرور غير صحيحة.");
+  $("logout").onclick=()=>auth.signOut();
+  const got=new Set(),done=k=>{got.add(k);if(got.size===2){ready=true;$("msg").textContent=""}render()};
+  const fail=()=>$("msg").textContent="تعذّر تحميل البيانات.";
+  db.collection("paid").onSnapshot(s=>{paid={};s.docs.forEach(d=>paid[d.id]=d.data().v);done("paid")},fail);
+  db.collection("cfg").onSnapshot(s=>{const d=s.docs.find(d=>d.id==="plan");segs=d?d.data().segs:first;const f=s.docs.find(d=>d.id==="fee");fee=f?f.data().v:0;$("fee").value=fee||"";done("cfg")},fail);
+})();
+</script>
+</body>
+</html>
