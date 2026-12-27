@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3d2868">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Jakaranda Bâtiment 9</title>
 <meta name="claude:search" content="جدول التناوب على دفع اشتراك الإنترنت لسكان عمارة: ساكن واحد كل شهر، مع الدور القادم وتسجيل الدفع ونسخ التذكير. Rotating building internet bill schedule in Arabic.">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap" rel="stylesheet">
@@ -138,7 +140,7 @@ select{flex:1;min-width:0;font:inherit;min-height:44px;border-radius:12px;border
 <p>كل شهر يدفع ساكن واحد اشتراك الشبكة، يوم 20.</p>
 <div id="turn"></div>
 <p id="soon"></p>
-<div class="row" id="remind"><select id="who" aria-label="اختر اسمك"></select><a id="cal" target="_blank" rel="noopener">🔔 ذكّرني بدوري</a></div>
+<div class="row" id="remind"><select id="who" aria-label="اختر اسمك"></select><a id="cal" target="_blank" rel="noopener">🔔 ذكّرني بدوري</a><button id="enablePush" type="button">تفعيل إشعارات العمارة</button></div>
 <div id="stats"><div><b id="s1">…</b>دفعوا هذه السنة</div><div><b id="s2">…</b>متأخرون</div><div><b id="s3">…</b>رصيد الصندوق</div></div>
 <p id="anews"></p>
 <div class="row"><input id="news" placeholder="اكتب إعلانًا، أو اتركه فارغًا لحذفه"><button id="nsave">نشر</button></div>
@@ -173,6 +175,7 @@ select{flex:1;min-width:0;font:inherit;min-height:44px;border-radius:12px;border
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 let news="",fund=[];
 try{localStorage.removeItem("pin")}catch{}
@@ -360,6 +363,48 @@ render();
   const fail=()=>$("msg").textContent="تعذّر تحميل البيانات.";
   db.collection("paid").onSnapshot(s=>{paid={};s.docs.forEach(d=>paid[d.id]=d.data().v);done("paid")},fail);
   db.collection("cfg").onSnapshot(s=>{const d=s.docs.find(d=>d.id==="plan");segs=d?d.data().segs:first;const get=id=>s.docs.find(x=>x.id===id)?.data();news=get("news")?.v||"";fund=get("fund")?.items||[];const f=s.docs.find(d=>d.id==="fee");fee=f?f.data().v:0;$("fee").value=fee||"";done("cfg")},fail);
+})();
+</script>
+
+<script>
+// Jakaranda Bâtiment 9 — Firebase Cloud Messaging (Web Push)
+(()=>{
+  const btn=document.getElementById('enablePush');
+  if(!btn) return;
+  const VAPID_KEY='YOUR_FIREBASE_VAPID_KEY'; // ضع مفتاح Web Push من Firebase Console هنا
+  const status=document.getElementById('msg');
+  const say=t=>{if(status) status.textContent=t};
+  btn.addEventListener('click', async ()=>{
+    btn.disabled=true;
+    try{
+      if(!('Notification' in window) || !('serviceWorker' in navigator)){
+        say('هذا المتصفح لا يدعم إشعارات الويب.'); return;
+      }
+      if(VAPID_KEY==='YOUR_FIREBASE_VAPID_KEY'){
+        say('يلزم أولاً إضافة مفتاح Web Push من إعدادات Firebase.'); return;
+      }
+      if(!window.firebase || !firebase.messaging.isSupported()){
+        say('إشعارات Firebase غير مدعومة في هذا المتصفح.'); return;
+      }
+      const permission=await Notification.requestPermission();
+      if(permission!=='granted'){say('لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.');return;}
+      const auth=firebase.auth();
+      if(!auth.currentUser) await auth.signInAnonymously();
+      const user=auth.currentUser;
+      const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+      const messaging=firebase.messaging();
+      const token=await messaging.getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:registration});
+      if(!token) throw new Error('لم يتم إنشاء رمز الإشعارات');
+      await firebase.firestore().collection('pushTokens').doc(user.uid+'_web').set({
+        uid:user.uid, token, platform:'web', enabled:true, updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      },{merge:true});
+      say('تم تفعيل إشعارات العمارة على هذا الجهاز.');
+      btn.textContent='الإشعارات مفعّلة ✓';
+    }catch(e){
+      console.error('FCM setup failed',e);
+      say('تعذّر تفعيل الإشعارات. تحقق من إعدادات Firebase والاتصال.');
+    }finally{btn.disabled=false;}
+  });
 })();
 </script>
 <script>
